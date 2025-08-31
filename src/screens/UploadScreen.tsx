@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useRef, useState, useEffect} from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   Image,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
+import {RNCamera} from 'react-native-camera';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {RootStackParamList} from '../navigation/types';
 
@@ -15,6 +16,41 @@ type Props = {
 };
 
 export function UploadScreen({navigation}: Props) {
+  const cameraRef = useRef<RNCamera>(null);
+  const [isStreaming, setIsStreaming] = useState(false);
+  const timerRef = useRef<any>(null);
+
+  const sendToMediaPipeline = (base64: string) => {
+    console.log('MediaPipeline frame bytes (Upload):', base64.length);
+  };
+
+  const startStreaming = () => {
+    if (timerRef.current || !cameraRef.current) return;
+    setIsStreaming(true);
+    timerRef.current = setInterval(async () => {
+      try {
+        const data = await cameraRef.current?.takePictureAsync({
+          quality: 0.3,
+          base64: true,
+          skipProcessing: true,
+        });
+        if (data?.base64) sendToMediaPipeline(data.base64);
+      } catch (e) {}
+    }, 1000);
+  };
+
+  const stopStreaming = () => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    setIsStreaming(false);
+  };
+
+  useEffect(() => {
+    return () => stopStreaming();
+  }, []);
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
@@ -22,21 +58,28 @@ export function UploadScreen({navigation}: Props) {
       </View>
 
       <View style={styles.content}>
-        <View style={styles.imageContainer}>
-          <TouchableOpacity style={styles.uploadArea}>
-            <Text style={styles.uploadText}>발을 찍으면 다 찍혀 주세요</Text>
-          </TouchableOpacity>
-        </View>
+        <RNCamera
+          ref={cameraRef}
+          style={styles.camera}
+          type={RNCamera.Constants.Type.back}
+          flashMode={RNCamera.Constants.FlashMode.off}
+          androidCameraPermissionOptions={{
+            title: '카메라 권한',
+            message: '카메라 사용을 위해 권한이 필요합니다.',
+            buttonPositive: '확인',
+            buttonNegative: '취소',
+          }}
+        />
 
         <View style={styles.footer}>
-          <TouchableOpacity style={styles.checkbox}>
-            <Text style={styles.checkboxText}>동의가 모두 되었습니다</Text>
+          <TouchableOpacity style={styles.checkbox} onPress={() => (isStreaming ? stopStreaming() : startStreaming())}>
+            <Text style={styles.checkboxText}>{isStreaming ? '스트리밍 중지' : '스트리밍 시작'}</Text>
           </TouchableOpacity>
           <TouchableOpacity 
             style={styles.submitButton}
             onPress={() => navigation.goBack()}
           >
-            <Text style={styles.submitButtonText}>스캔하기</Text>
+            <Text style={styles.submitButtonText}>닫기</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -64,6 +107,11 @@ const styles = StyleSheet.create({
   imageContainer: {
     flex: 1,
     marginBottom: 16,
+  },
+  camera: {
+    flex: 1,
+    borderRadius: 8,
+    overflow: 'hidden',
   },
   uploadArea: {
     flex: 1,

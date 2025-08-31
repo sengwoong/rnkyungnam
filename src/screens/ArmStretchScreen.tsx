@@ -73,8 +73,7 @@ export function ArmStretchScreen({navigation}: Props) {
         const data = await cameraRef.current?.takePictureAsync({
           quality: 0.3,
           base64: true,
-          skipProcessing: true,
-        });
+        } as any);
         if (data?.base64) {
           sendToMediaPipeline(data.base64);
           await analyzePose(data.base64);
