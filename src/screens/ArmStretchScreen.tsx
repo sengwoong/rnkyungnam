@@ -23,6 +23,8 @@ export function ArmStretchScreen({navigation}: Props) {
   const [isCapturing, setIsCapturing] = useState(false);
   const [isFrontView, setIsFrontView] = useState(true);
   const [detector, setDetector] = useState<any>(null);
+  const [isStreaming, setIsStreaming] = useState(false);
+  const streamTimerRef = useRef<any>(null);
 
   useEffect(() => {
     initPoseDetector().then(setDetector);
@@ -58,6 +60,42 @@ export function ArmStretchScreen({navigation}: Props) {
       return null;
     }
   };
+
+  const sendToMediaPipeline = (base64: string) => {
+    console.log('MediaPipeline frame bytes (ArmStretch):', base64.length);
+  };
+
+  const startStreaming = () => {
+    if (streamTimerRef.current || !cameraRef.current) return;
+    setIsStreaming(true);
+    streamTimerRef.current = setInterval(async () => {
+      try {
+        const data = await cameraRef.current?.takePictureAsync({
+          quality: 0.3,
+          base64: true,
+          skipProcessing: true,
+        });
+        if (data?.base64) {
+          sendToMediaPipeline(data.base64);
+          await analyzePose(data.base64);
+        }
+      } catch (e) {
+        // noop
+      }
+    }, 1000);
+  };
+
+  const stopStreaming = () => {
+    if (streamTimerRef.current) {
+      clearInterval(streamTimerRef.current);
+      streamTimerRef.current = null;
+    }
+    setIsStreaming(false);
+  };
+
+  useEffect(() => {
+    return () => stopStreaming();
+  }, []);
 
   const takePicture = async () => {
     if (cameraRef.current && !isCapturing) {
@@ -114,6 +152,14 @@ export function ArmStretchScreen({navigation}: Props) {
       </RNCamera>
 
       <View style={styles.footer}>
+        <TouchableOpacity 
+          style={styles.viewToggleButton}
+          onPress={() => (isStreaming ? stopStreaming() : startStreaming())}
+        >
+          <Text style={styles.buttonText}>
+            {isStreaming ? '스트리밍 중지' : '스트리밍 시작'}
+          </Text>
+        </TouchableOpacity>
         <TouchableOpacity 
           style={styles.viewToggleButton}
           onPress={() => setIsFrontView(!isFrontView)}
